@@ -13,6 +13,7 @@
 - 提取全部课程成绩（课程名称、成绩、学分、绩点、学年、学期等）
 - 首次运行：发送当前全部课程成绩汇总邮件
 - 后续每30分钟轮询一次，发现新成绩时邮件通知
+- 支持静默时段设置，在指定时间范围内暂停查询（如夜间）
 - 基于 jqGrid API 提取数据，按列名取值不受页面列顺序影响
 - `known_courses.json` 持久化已知课程，重启不会丢失记录
 
@@ -51,6 +52,8 @@ SMTP_SERVER=smtp.163.com
 SMTP_PORT=465
 RECEIVER_EMAIL=接收通知的邮箱
 CHECK_INTERVAL=1800
+QUIET_START=23:00
+QUIET_END=07:00
 ```
 
 | 配置项 | 说明 |
@@ -63,6 +66,8 @@ CHECK_INTERVAL=1800
 | `SMTP_PORT` | SMTP 端口，163 用 `465`（SSL） |
 | `RECEIVER_EMAIL` | 通知接收邮箱 |
 | `CHECK_INTERVAL` | 查询间隔（秒），默认 `1800`（30分钟） |
+| `QUIET_START` | 静默开始时间（北京时间），格式 `HH:MM`，如 `23:00` |
+| `QUIET_END` | 静默结束时间（北京时间），格式 `HH:MM`，如 `07:00` |
 
 ## 项目结构
 

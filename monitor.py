@@ -32,6 +32,10 @@ USERNAME = os.getenv("JWC_USERNAME")
 PASSWORD = os.getenv("JWC_PASSWORD")
 CHECK_INTERVAL = int(os.getenv("CHECK_INTERVAL", "1800"))  # 默认30分钟
 
+# 静默时段（北京时间），在此期间暂停自动查询
+QUIET_START = os.getenv("QUIET_START", "")   # 格式: "HH:MM"，如 "23:00"
+QUIET_END = os.getenv("QUIET_END", "")       # 格式: "HH:MM"，如 "07:00"
+
 # SMTP 邮件配置
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.163.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
@@ -158,6 +162,26 @@ def make_course_key(course: dict) -> str:
     """用 (课程代码, 课程名称, 成绩) 生成唯一标识"""
     return f"{course.get('kch','')}|{course.get('kcmc','')}|{course.get('cj','')}"
 
+
+def _in_quiet_period() -> bool:
+    """判断当前北京时间是否在静默时段内（跨天支持，如 23:00-07:00）"""
+    if not QUIET_START or not QUIET_END:
+        return False
+
+    now = datetime.now()  # 脚本运行环境需为北京时间
+    start_h, start_m = map(int, QUIET_START.split(":"))
+    end_h, end_m = map(int, QUIET_END.split(":"))
+    start_minutes = start_h * 60 + start_m
+    end_minutes = end_h * 60 + end_m
+    now_minutes = now.hour * 60 + now.minute
+
+    if start_minutes < end_minutes:
+        # 不跨天：如 01:00-05:00
+        return start_minutes <= now_minutes < end_minutes
+    else:
+        # 跨天：如 23:00-07:00
+        return now_minutes >= start_minutes or now_minutes < end_minutes
+
 # ─── 浏览器操作 ──────────────────────────────────────
 
 async def scrape_courses() -> list[dict]:
@@ -276,6 +300,8 @@ async def main():
     log.info("══════════════════════════════════")
     log.info("学生成绩监控脚本启动")
     log.info("查询间隔: %d 秒 (%d 分钟)", CHECK_INTERVAL, CHECK_INTERVAL // 60)
+    if QUIET_START and QUIET_END:
+        log.info("静默时段: %s - %s (北京时间)", QUIET_START, QUIET_END)
     log.info("══════════════════════════════════")
 
     if not USERNAME or not PASSWORD:
@@ -311,6 +337,11 @@ async def main():
         await asyncio.sleep(CHECK_INTERVAL)
 
         try:
+            # 检查静默时段
+            if _in_quiet_period():
+                log.info("🔇 当前处于静默时段 (%s - %s)，跳过本次查询", QUIET_START, QUIET_END)
+                continue
+
             log.info("🔍 定时查询中……")
             current_courses = await scrape_courses()
 
